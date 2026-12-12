@@ -1,0 +1,16 @@
+node_modules/
+.expo/
+.env*
+server/network.local.json
+server/context/
+server/.config*
+server/flows_cred.json
+Pods/
+build/
+xcuserdata/
+.xcode.env.local
+arduino_secrets.h
+*.p12
+*.mobileprovision
+.DS_Store
+__pycache__/

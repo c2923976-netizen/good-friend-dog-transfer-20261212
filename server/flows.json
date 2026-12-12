@@ -1,0 +1,624 @@
+[
+    {
+        "id": "gfd_tab",
+        "type": "tab",
+        "label": "Good Friend Dog",
+        "disabled": false,
+        "info": "The Good Friend Dog server.\n\n- CHAT: owners send messages to each other (POST /gfd/messages) and each phone asks for new ones every 2 seconds (GET /gfd/messages?me=<dog id>&since=<time>).\n- TAG: the app sends the tag's mode (POST /gfd/tag/<tagId>/mode); the tag (ESP32C3) asks for it (GET /gfd/tag/<tagId>) and can report its battery.\n\nData is kept in the global context (saved to files in server/context, see settings.js)."
+    },
+    {
+        "id": "gfd_note_intro",
+        "type": "comment",
+        "z": "gfd_tab",
+        "name": "READ ME: every row = one address (endpoint) of the server",
+        "info": "Each row is: [http in] = the address the app calls Ã¢â€ â€™ [function] = a few lines of JavaScript that read/save the data Ã¢â€ â€™ [http response] = sends the answer back.\n\nPeople are identified by their DOG's id (mock.js): 1 Lucky (Huanxu An), 2 Mochi (Ma Wenjun), 3 Bobo (Yu Haoyang), 4 Coco (Peng Yanqiao).",
+        "x": 290,
+        "y": 40,
+        "wires": []
+    },
+    {
+        "id": "gfd_ping_in",
+        "type": "http in",
+        "z": "gfd_tab",
+        "name": "GET /gfd/ping",
+        "url": "/gfd/ping",
+        "method": "get",
+        "upload": false,
+        "swaggerDoc": "",
+        "x": 140,
+        "y": 100,
+        "wires": [
+            [
+                "gfd_ping_fn"
+            ]
+        ]
+    },
+    {
+        "id": "gfd_ping_fn",
+        "type": "function",
+        "z": "gfd_tab",
+        "name": "Say hello (is the server on?)",
+        "func": "// The app calls this to check it can reach the server (Settings > Server > Test).\n// msg.payload = the answer the app receives, as JSON.\nmsg.payload = { ok: true, server: \"Good Friend Dog\", time: Date.now() };\nreturn msg;",
+        "outputs": 1,
+        "noerr": 0,
+        "x": 390,
+        "y": 100,
+        "wires": [
+            [
+                "gfd_ping_out"
+            ]
+        ]
+    },
+    {
+        "id": "gfd_ping_out",
+        "type": "http response",
+        "z": "gfd_tab",
+        "name": "",
+        "statusCode": "",
+        "headers": {},
+        "x": 630,
+        "y": 100,
+        "wires": []
+    },
+    {
+        "id": "gfd_note_chat",
+        "type": "comment",
+        "z": "gfd_tab",
+        "name": "CHAT between owners",
+        "info": "",
+        "x": 130,
+        "y": 160,
+        "wires": []
+    },
+    {
+        "id": "gfd_send_in",
+        "type": "http in",
+        "z": "gfd_tab",
+        "name": "POST /gfd/messages",
+        "url": "/gfd/messages",
+        "method": "post",
+        "upload": false,
+        "swaggerDoc": "",
+        "x": 150,
+        "y": 200,
+        "wires": [
+            [
+                "gfd_send_fn"
+            ]
+        ]
+    },
+    {
+        "id": "gfd_send_fn",
+        "type": "function",
+        "z": "gfd_tab",
+        "name": "Save a message",
+        "func": "// The app sends { id, from, to, text }: from / to = the dog ids of the two owners.\nconst m = msg.payload || {};\n// Check the message is complete; if not, answer 400 (= \"bad request\") with the reason.\nif (!m.text || m.from === undefined || m.to === undefined) {\n  msg.statusCode = 400;\n  msg.payload = { error: \"need from, to and text\" };\n  return msg;\n}\n// All messages are kept in one list in the global context (saved to a file by settings.js).\nconst messages = global.get(\"messages\") || [];\nconst now = new Date();\n// What we store: the app's id (so it can spot its own message coming back), the two dog ids,\n// the text (max 500 characters), ts = time in milliseconds (for \"since\"), time = \"HH:MM\" to show.\nconst saved = {\n  id: String(m.id || Date.now()),\n  from: Number(m.from),\n  to: Number(m.to),\n  text: String(m.text).slice(0, 500),\n  ts: Date.now(),\n  time: now.toTimeString().slice(0, 5)\n};\n// Save it once (if the phone sends the same message twice, keep one copy).\nif (!messages.some((x) => x.id === saved.id)) messages.push(saved);\n// Keep only the newest 500 messages, so the file stays small.\nglobal.set(\"messages\", messages.slice(-500));\nmsg.payload = saved;\nreturn msg;",
+        "outputs": 1,
+        "noerr": 0,
+        "x": 390,
+        "y": 200,
+        "wires": [
+            [
+                "gfd_send_out"
+            ]
+        ]
+    },
+    {
+        "id": "gfd_send_out",
+        "type": "http response",
+        "z": "gfd_tab",
+        "name": "",
+        "statusCode": "",
+        "headers": {},
+        "x": 630,
+        "y": 200,
+        "wires": []
+    },
+    {
+        "id": "gfd_inbox_in",
+        "type": "http in",
+        "z": "gfd_tab",
+        "name": "GET /gfd/messages",
+        "url": "/gfd/messages",
+        "method": "get",
+        "upload": false,
+        "swaggerDoc": "",
+        "x": 150,
+        "y": 260,
+        "wires": [
+            [
+                "gfd_inbox_fn"
+            ]
+        ]
+    },
+    {
+        "id": "gfd_inbox_fn",
+        "type": "function",
+        "z": "gfd_tab",
+        "name": "New messages for me + who is online",
+        "func": "// The app asks every 2 seconds: /gfd/messages?me=1&since=1733580000000\n// me = my dog's id; since = the time of the newest message it already has (0 = all).\nconst me = Number(msg.req.query.me);\nconst since = Number(msg.req.query.since || 0);\n// Remember that this owner just asked: that is how we know who is online.\nconst seen = global.get(\"seen\") || {};\nseen[me] = Date.now();\nglobal.set(\"seen\", seen);\n// filter = keep only messages sent by me or to me, newer than \"since\".\nconst messages = (global.get(\"messages\") || []).filter((x) => (x.to === me || x.from === me) && x.ts > since);\n// online = the owners who asked in the last 10 seconds (their app is open), except me.\nconst online = Object.keys(seen).map(Number).filter((id) => id !== me && Date.now() - seen[id] < 10000);\nmsg.payload = { messages: messages, online: online, time: Date.now() };\nreturn msg;",
+        "outputs": 1,
+        "noerr": 0,
+        "x": 420,
+        "y": 260,
+        "wires": [
+            [
+                "gfd_inbox_out"
+            ]
+        ]
+    },
+    {
+        "id": "gfd_inbox_out",
+        "type": "http response",
+        "z": "gfd_tab",
+        "name": "",
+        "statusCode": "",
+        "headers": {},
+        "x": 690,
+        "y": 260,
+        "wires": []
+    },
+    {
+        "id": "gfd_note_tag",
+        "type": "comment",
+        "z": "gfd_tab",
+        "name": "TAG: the app sets the mode, the ESP32 board reads it",
+        "info": "Modes: friend (green), identity (blue), lost (red), checkin (orange) Ã¢â‚¬â€ same as TAG_MODES in mock.js.\nThe board asks GET /gfd/tag/<its tag ID> every second or two and shows that mode on its LED.",
+        "x": 220,
+        "y": 320,
+        "wires": []
+    },
+    {
+        "id": "gfd_mode_in",
+        "type": "http in",
+        "z": "gfd_tab",
+        "name": "POST /gfd/tag/:tagId/mode",
+        "url": "/gfd/tag/:tagId/mode",
+        "method": "post",
+        "upload": false,
+        "swaggerDoc": "",
+        "x": 170,
+        "y": 360,
+        "wires": [
+            [
+                "gfd_mode_fn"
+            ]
+        ]
+    },
+    {
+        "id": "gfd_mode_fn",
+        "type": "function",
+        "z": "gfd_tab",
+        "name": "Save the tag's mode",
+        "func": "// The app sends { mode } for one tag; :tagId in the address (e.g. GFD-3F9C) says which tag.\nconst tagId = msg.req.params.tagId;\nconst mode = (msg.payload || {}).mode;\n// Only the four real modes are accepted.\nif ([\"friend\", \"identity\", \"lost\", \"checkin\"].indexOf(mode) === -1) {\n  msg.statusCode = 400;\n  msg.payload = { error: \"mode must be friend, identity, lost or checkin\" };\n  return msg;\n}\nconst tags = global.get(\"tags\") || {};\n// ...tags[tagId] keeps what we knew (e.g. battery), then the new mode and when it changed.\ntags[tagId] = { ...(tags[tagId] || {}), tagId: tagId, mode: mode, updated: Date.now() };\nglobal.set(\"tags\", tags);\nmsg.payload = tags[tagId];\nreturn msg;",
+        "outputs": 1,
+        "noerr": 0,
+        "x": 420,
+        "y": 360,
+        "wires": [
+            [
+                "gfd_mode_out"
+            ]
+        ]
+    },
+    {
+        "id": "gfd_mode_out",
+        "type": "http response",
+        "z": "gfd_tab",
+        "name": "",
+        "statusCode": "",
+        "headers": {},
+        "x": 630,
+        "y": 360,
+        "wires": []
+    },
+    {
+        "id": "gfd_tagget_in",
+        "type": "http in",
+        "z": "gfd_tab",
+        "name": "GET /gfd/tag/:tagId",
+        "url": "/gfd/tag/:tagId",
+        "method": "get",
+        "upload": false,
+        "swaggerDoc": "",
+        "x": 150,
+        "y": 420,
+        "wires": [
+            [
+                "gfd_tagget_fn"
+            ]
+        ]
+    },
+    {
+        "id": "gfd_tagget_fn",
+        "type": "function",
+        "z": "gfd_tab",
+        "name": "Read the tag's mode (for the board)",
+        "func": "// The tag (or the app) asks what mode a tag should show. Unknown tag = calm blue identity.\nconst tagId = msg.req.params.tagId;\nconst tags = global.get(\"tags\") || {};\nlet entry = tags[tagId] || { tagId: tagId, mode: \"identity\", battery: null, updated: 0 };\n// The BOARD adds ?shown=<mode>: what its LED and screen show right now. Save it + when we heard from it,\n// so the app can show the real tag (and whether the board is online).\nconst shown = msg.req.query.shown;\nif ([\"friend\", \"identity\", \"lost\", \"checkin\"].indexOf(shown) !== -1) {\n  entry = { ...entry, boardMode: shown, boardSeen: Date.now() };\n\n  const q=msg.req.query, job=entry.lookup;\n  if(job && job.status===\"running\" && q.result===job.request && entry.boardSeen-job.started<70000){\n    const lat=Number(q.lat),lng=Number(q.lng);\n    if(q.source===\"LBS\" && q.lat && q.lng && Number.isFinite(lat)&&Number.isFinite(lng)&&\n        Math.abs(lat)<=90 && Math.abs(lng)<=180 && (lat||lng)){\n      entry.location={source:\"LBS\",request:job.request,lat,lng,seenAt:entry.boardSeen};\n      job.status=\"done\";\n    } else job.status=\"failed\";\n  }\n  if(job && job.status===\"pending\" && q.claim===\"1\" && entry.boardSeen-job.started<7000){\n    job.status=\"running\";\n    msg.claimed=job.request;\n  }\n  tags[tagId]=entry;\n  global.set(\"tags\",tags);\n}\nmsg.payload={...entry,now:Date.now(),execute:msg.claimed};\nreturn msg;",
+        "outputs": 1,
+        "noerr": 0,
+        "x": 420,
+        "y": 420,
+        "wires": [
+            [
+                "gfd_tagget_out"
+            ]
+        ]
+    },
+    {
+        "id": "gfd_tagget_out",
+        "type": "http response",
+        "z": "gfd_tab",
+        "name": "",
+        "statusCode": "",
+        "headers": {},
+        "x": 690,
+        "y": 420,
+        "wires": []
+    },
+    {
+        "id": "gfd_batt_in",
+        "type": "http in",
+        "z": "gfd_tab",
+        "name": "POST /gfd/tag/:tagId/battery",
+        "url": "/gfd/tag/:tagId/battery",
+        "method": "post",
+        "upload": false,
+        "swaggerDoc": "",
+        "x": 170,
+        "y": 480,
+        "wires": [
+            [
+                "gfd_batt_fn"
+            ]
+        ]
+    },
+    {
+        "id": "gfd_batt_fn",
+        "type": "function",
+        "z": "gfd_tab",
+        "name": "Save the battery level (from the board)",
+        "func": "// The board sends { battery: 0..100 }. Math.max/min keep it inside 0..100.\nconst tagId = msg.req.params.tagId;\nconst level = Math.max(0, Math.min(100, Number((msg.payload || {}).battery)));\nif (isNaN(level)) {\n  msg.statusCode = 400;\n  msg.payload = { error: \"battery must be a number 0-100\" };\n  return msg;\n}\nconst tags = global.get(\"tags\") || {};\ntags[tagId] = { mode: \"identity\", ...(tags[tagId] || {}), tagId: tagId, battery: level, batteryAt: Date.now() };\nglobal.set(\"tags\", tags);\nmsg.payload = tags[tagId];\nreturn msg;",
+        "outputs": 1,
+        "noerr": 0,
+        "x": 440,
+        "y": 480,
+        "wires": [
+            [
+                "gfd_batt_out"
+            ]
+        ]
+    },
+    {
+        "id": "gfd_batt_out",
+        "type": "http response",
+        "z": "gfd_tab",
+        "name": "",
+        "statusCode": "",
+        "headers": {},
+        "x": 690,
+        "y": 480,
+        "wires": []
+    },
+    {
+        "id": "gfd_note_nfc",
+        "type": "comment",
+        "z": "gfd_tab",
+        "name": "NFC STICKER: a phone touches a dog's sticker, then the app opens on that dog",
+        "info": "The NFC sticker on each dog's tag stores ONE link to this server, e.g.\n  http://172.20.10.8:1880/gfd/nfc/GFD-7A21\nThe phone opens it in Safari. This row saves the touch (global \"nfcTaps\") and sends back a small page that opens Expo Go at\n  exp://<laptop>:8081/--/?tag=GFD-7A21\nThe app (services/nfcLink.js) reads ?tag= and shows that dog: owner details, Add to Contacts, Message and a friendship puzzle piece.",
+        "x": 330,
+        "y": 540,
+        "wires": []
+    },
+    {
+        "id": "gfd_nfc_in",
+        "type": "http in",
+        "z": "gfd_tab",
+        "name": "GET /gfd/nfc/:tagId",
+        "url": "/gfd/nfc/:tagId",
+        "method": "get",
+        "upload": false,
+        "swaggerDoc": "",
+        "x": 150,
+        "y": 600,
+        "wires": [
+            [
+                "gfd_nfc_fn"
+            ]
+        ]
+    },
+    {
+        "id": "gfd_nfc_fn",
+        "type": "function",
+        "z": "gfd_tab",
+        "name": "Save the touch + open Expo Go",
+        "func": "// The iPhone opens this URL after the user taps the system NFC notification.\nconst tagId = String(msg.req.params.tagId || '').toUpperCase();\nconst dog = (global.get('nfcProfiles') || []).find(item => item.tagId === tagId);\nmsg.headers = { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' };\nif (!dog) {\n  msg.statusCode = 404;\n  msg.payload = 'Unknown Good Friend Dog tag';\n  return msg;\n}\n\nconst html = value => String(value ?? '').replace(/[&<>\"']/g, char => ({\n  '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', \"'\": '&#39;',\n})[char]);\nconst requestId = 'tag-' + msg._msgid;\nconst link = 'cn.edu.xjtu.cpd.goodfrienddog://meeting?tag=' +\n  encodeURIComponent(tagId) + '&request=' + encodeURIComponent(requestId);\nmsg.payload = '<!doctype html><html lang=\"zh-CN\"><meta charset=\"utf-8\">' +\n  '<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">' +\n  '<title>Good Friend Dog</title>' +\n  '<style>body{font:18px system-ui;color:#28221e;background:#fff7ef;padding:10vh 24px}' +\n  'main{max-width:420px;margin:auto}a{display:inline-block;background:#9e410b;color:white;' +\n  'padding:14px 20px;border-radius:12px;text-decoration:none}h1{margin-bottom:.25em}p{line-height:1.55}</style>' +\n  '<main><h1>' + html(dog.name) + '</h1><p>' + html(dog.breed) + ' · ' +\n  html(dog.age) + ' 岁</p><p>狗牌编号 ' + html(tagId) + '</p>' +\n  '<a href=\"' + html(link) + '\">在 App 中记录见面</a></main></html>';\nreturn msg;",
+        "outputs": 1,
+        "noerr": 0,
+        "x": 420,
+        "y": 600,
+        "wires": [
+            [
+                "gfd_nfc_out"
+            ]
+        ]
+    },
+    {
+        "id": "gfd_nfc_out",
+        "type": "http response",
+        "z": "gfd_tab",
+        "name": "",
+        "statusCode": "",
+        "headers": {},
+        "x": 650,
+        "y": 600,
+        "wires": []
+    },
+    {
+        "id": "gfd_note_users",
+        "type": "comment",
+        "z": "gfd_tab",
+        "name": "USERS: anyone can join the chat with a name",
+        "info": "POST /gfd/users { name, dog } Ã¢â€ â€™ a new id (101, 102, ...).\nGET /gfd/users Ã¢â€ â€™ everyone who can be messaged (team 1-4 + people who joined) and who is online.\nThe app's Settings Ã¢â‚¬Âº Server Ã¢â‚¬Âº Join uses these; Messages then lists every user.",
+        "x": 250,
+        "y": 660,
+        "wires": []
+    },
+    {
+        "id": "gfd_users_join_in",
+        "type": "http in",
+        "z": "gfd_tab",
+        "name": "POST /gfd/users",
+        "url": "/gfd/users",
+        "method": "post",
+        "upload": false,
+        "swaggerDoc": "",
+        "x": 140,
+        "y": 720,
+        "wires": [
+            [
+                "gfd_users_join_fn"
+            ]
+        ]
+    },
+    {
+        "id": "gfd_users_join_fn",
+        "type": "function",
+        "z": "gfd_tab",
+        "name": "Sign up a new user",
+        "func": "// Sign up: a new person joins the chat with { name, dog }. Answers the new user { id, name, dog }.\n// Ids 1-4 are the team's demo owners (Lucky, Mochi, Bobo, Coco), so new people start at 101.\nconst body = msg.payload || {};\nconst name = String(body.name || \"\").trim().slice(0, 40); // the owner's name, max 40 letters\nconst dog = String(body.dog || \"\").trim().slice(0, 40);   // their dog's name (may be empty)\nif (!name) { // a name is needed to show in everyone's Messages\n  msg.statusCode = 400;\n  msg.payload = { error: \"need a name\" };\n  return msg;\n}\nconst users = global.get(\"users\") || []; // everyone who joined so far\nconst nextId = users.reduce((max, u) => Math.max(max, u.id), 100) + 1; // one more than the biggest id (first = 101)\nconst user = { id: nextId, name: name, dog: dog, joined: Date.now() };\nglobal.set(\"users\", [...users, user].slice(-200)); // keep at most 200 people\nmsg.payload = user;\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 390,
+        "y": 720,
+        "wires": [
+            [
+                "gfd_users_join_out"
+            ]
+        ]
+    },
+    {
+        "id": "gfd_users_join_out",
+        "type": "http response",
+        "z": "gfd_tab",
+        "name": "",
+        "statusCode": "",
+        "headers": {},
+        "x": 630,
+        "y": 720,
+        "wires": []
+    },
+    {
+        "id": "gfd_users_list_in",
+        "type": "http in",
+        "z": "gfd_tab",
+        "name": "GET /gfd/users",
+        "url": "/gfd/users",
+        "method": "get",
+        "upload": false,
+        "swaggerDoc": "",
+        "x": 140,
+        "y": 780,
+        "wires": [
+            [
+                "gfd_users_list_fn"
+            ]
+        ]
+    },
+    {
+        "id": "gfd_users_list_fn",
+        "type": "function",
+        "z": "gfd_tab",
+        "name": "Everyone + who is online",
+        "func": "// Everyone who can be messaged: the 4 team owners + everyone who joined, and who is online now.\n// \"seen\" is written by GET /gfd/messages (every open app asks every 2 s), so online = asked in the last 10 s.\nconst TEAM = [\n  { id: 1, name: \"Huanxu An\", dog: \"Lucky\" },\n  { id: 2, name: \"Ma Wenjun\", dog: \"Mochi\" },\n  { id: 3, name: \"Yu Haoyang\", dog: \"Bobo\" },\n  { id: 4, name: \"Peng Yanqiao\", dog: \"Coco\" },\n];\nconst seen = global.get(\"seen\") || {};\nconst users = [...TEAM, ...(global.get(\"users\") || [])].map((u) => ({ ...u, online: Date.now() - (seen[u.id] || 0) < 10000 }));\nmsg.payload = { users: users, time: Date.now() };\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 400,
+        "y": 780,
+        "wires": [
+            [
+                "gfd_users_list_out"
+            ]
+        ]
+    },
+    {
+        "id": "gfd_users_list_out",
+        "type": "http response",
+        "z": "gfd_tab",
+        "name": "",
+        "statusCode": "",
+        "headers": {},
+        "x": 630,
+        "y": 780,
+        "wires": []
+    },
+    {
+        "id": "gfd_users_reset_in",
+        "type": "http in",
+        "z": "gfd_tab",
+        "name": "DELETE /gfd/users",
+        "url": "/gfd/users",
+        "method": "delete",
+        "upload": false,
+        "swaggerDoc": "",
+        "x": 150,
+        "y": 840,
+        "wires": [
+            [
+                "gfd_users_reset_fn"
+            ]
+        ]
+    },
+    {
+        "id": "gfd_users_reset_fn",
+        "type": "function",
+        "z": "gfd_tab",
+        "name": "Remove joined users",
+        "func": "// Reset before a demo: remove everyone who joined (ids 101+) and every message to or from them.\n// The 4 team owners (ids 1-4) and their messages stay.\nconst removed = (global.get(\"users\") || []).length;\nglobal.set(\"users\", []);\nconst messages = (global.get(\"messages\") || []).filter((m) => m.from <= 100 && m.to <= 100);\nglobal.set(\"messages\", messages);\nmsg.payload = { ok: true, removedUsers: removed };\nreturn msg;",
+        "outputs": 1,
+        "noerr": 0,
+        "x": 390,
+        "y": 840,
+        "wires": [
+            [
+                "gfd_users_reset_out"
+            ]
+        ]
+    },
+    {
+        "id": "gfd_users_reset_out",
+        "type": "http response",
+        "z": "gfd_tab",
+        "name": "",
+        "statusCode": "",
+        "headers": {},
+        "x": 630,
+        "y": 840,
+        "wires": []
+    },
+    {
+        "id": "gfd_nfc_tab",
+        "type": "tab",
+        "label": "NFC Scan - W7 HTTP and JSON"
+    },
+    {
+        "id": "gfd_nfc_seed_in",
+        "type": "inject",
+        "z": "gfd_nfc_tab",
+        "name": "Initialise demo dog profiles (once)",
+        "props": [],
+        "once": true,
+        "onceDelay": 0.2,
+        "x": 200,
+        "y": 80,
+        "wires": [
+            [
+                "gfd_nfc_seed"
+            ]
+        ]
+    },
+    {
+        "id": "gfd_nfc_seed",
+        "type": "function",
+        "z": "gfd_nfc_tab",
+        "name": "Seed only when no profiles exist",
+        "func": "// Server-owned registry; edit here for classroom tags. No public write endpoint.\nif (!global.get(\"nfcProfiles\")) global.set(\"nfcProfiles\", [\n  {\n    \"id\": 1,\n    \"ownerId\": 1,\n    \"name\": \"Lucky\",\n    \"breed\": \"Shiba Inu\",\n    \"age\": \"3\",\n    \"tagId\": \"GFD-3F9C\",\n    \"ownerName\": \"Huanxu An\",\n    \"status\": \"normal\",\n    \"vaccineValidUntil\": \"Mar 2027\"\n  },\n  {\n    \"id\": 2,\n    \"ownerId\": 2,\n    \"name\": \"Mochi\",\n    \"breed\": \"Corgi\",\n    \"age\": 4,\n    \"tagId\": \"GFD-7A21\",\n    \"ownerName\": \"Ma Wenjun\",\n    \"status\": \"normal\",\n    \"vaccineValidUntil\": \"Jun 2027\"\n  },\n  {\n    \"id\": 3,\n    \"ownerId\": 3,\n    \"name\": \"Bobo\",\n    \"breed\": \"Poodle\",\n    \"age\": 2,\n    \"tagId\": \"GFD-2C08\",\n    \"ownerName\": \"Yu Haoyang\",\n    \"status\": \"normal\",\n    \"vaccineValidUntil\": \"Jan 2027\"\n  },\n  {\n    \"id\": 4,\n    \"ownerId\": 4,\n    \"name\": \"Coco\",\n    \"breed\": \"Golden Retriever\",\n    \"age\": 6,\n    \"tagId\": \"GFD-9B55\",\n    \"ownerName\": \"Peng Yanqiao\",\n    \"status\": \"normal\",\n    \"vaccineValidUntil\": \"Sep 2027\"\n  }\n]);\nreturn null;",
+        "outputs": 1,
+        "x": 550,
+        "y": 80,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "gfd_nfc_scan_in",
+        "type": "http in",
+        "z": "gfd_nfc_tab",
+        "name": "POST /gfd/interactions/scan",
+        "url": "/gfd/interactions/scan",
+        "method": "post",
+        "x": 200,
+        "y": 180,
+        "wires": [
+            [
+                "gfd_nfc_scan_fn"
+            ]
+        ]
+    },
+    {
+        "id": "gfd_nfc_scan_fn",
+        "type": "function",
+        "z": "gfd_nfc_tab",
+        "name": "Look up tag and record one meeting",
+        "func": "// Source of the Function node in flows.json. Keep the exported flow in sync.\n// Classroom LAN demo: \"me\" is a selected demo identity, NOT authenticated login.\nconst body = msg.payload || {};\nconst fail = (status, error) => { msg.statusCode = status; msg.payload = { error }; return msg; };\nif (!Number.isInteger(body.me) || !Number.isInteger(body.myDogId) ||\n    typeof body.scannedTagId !== 'string' || !/^GFD-[A-Z0-9]{4,32}$/.test(body.scannedTagId) ||\n    typeof body.requestId !== 'string' || !/^[A-Za-z0-9-]{8,100}$/.test(body.requestId)) {\n  return fail(400, 'Invalid scan request.');\n}\n// Seed profiles are installed by the Inject node; unknown tags are never invented.\nconst dogs = global.get('nfcProfiles') || [];\nconst mine = dogs.find(d => d.id === body.myDogId && d.ownerId === body.me);\nconst other = dogs.find(d => d.tagId === body.scannedTagId);\nif (!mine) return fail(403, 'This dog is not registered for the selected demo identity.');\nif (!other) return fail(404, 'This NFC tag is not registered.');\nif (mine.ownerId === other.ownerId) return fail(409, 'This is your own dog tag.');\nconst state = global.get('nfcState') || { requests: {}, pairs: {}, next: 1 };\nconst requestKey = body.me + ':' + body.requestId;\nconst previous = state.requests[requestKey];\nif (previous) {\n  if (previous.myDogId !== mine.id || previous.tagId !== other.tagId) return fail(409, 'Request ID was already used for another scan.');\n  msg.payload = { ...previous.result, duplicate: true }; return msg;\n}\nconst now = Date.now();\nconst pairKey = [mine.id, other.id].sort((a, b) => a - b).join(':');\nconst pair = state.pairs[pairKey] || { count: 0, at: 0 };\n// Reading the same pair again within 30 seconds returns the existing meeting.\nconst duplicate = now - pair.at < 30000;\nif (!duplicate) {\n  pair.count += 1; pair.at = now; pair.id = 'NFC-' + now + '-' + state.next++;\n  state.pairs[pairKey] = pair;\n}\n// Explicit public fields: never send private configuration or credentials.\nconst { id, name, breed, age, tagId, ownerName, status, vaccineValidUntil } = other;\nconst result = { dog: { id, name, breed, age, tagId, ownerName, status, vaccineValidUntil },\n  interactionId: pair.id, meetCount: pair.count, duplicate };\nstate.requests[requestKey] = { myDogId: mine.id, tagId: other.tagId, result };\n// Keep a bounded retry ledger for the classroom prototype.\nconst keys = Object.keys(state.requests);\nkeys.slice(0, Math.max(0, keys.length - 1000)).forEach(k => delete state.requests[k]);\nglobal.set('nfcState', state);\nif (!duplicate) {\n  const messages = global.get('messages') || [];\n  messages.push({ id: pair.id, kind: 'meet', from: mine.ownerId, to: other.ownerId,\n    dogIds: [mine.id, other.id], meetCount: pair.count,\n    text: mine.name + ' met ' + other.name + ' · puzzle ' + Math.min(pair.count, 4) + '/4',\n    ts: now, time: new Date(now).toTimeString().slice(0, 5) });\n  global.set('messages', messages.slice(-500));\n}\nmsg.payload = result;\nreturn msg;\n",
+        "outputs": 1,
+        "x": 550,
+        "y": 180,
+        "wires": [
+            [
+                "gfd_nfc_scan_out"
+            ]
+        ]
+    },
+    {
+        "id": "gfd_nfc_scan_out",
+        "type": "http response",
+        "z": "gfd_nfc_tab",
+        "name": "JSON result",
+        "x": 850,
+        "y": 180,
+        "wires": []
+    },
+    {
+        "id": "gfd_locate_in",
+        "type": "http in",
+        "z": "gfd_tab",
+        "name": "Cell location in",
+        "url": "/gfd/tag/:tagId/locate",
+        "method": "post",
+        "upload": false,
+        "swaggerDoc": "",
+        "x": 170,
+        "y": 1020,
+        "wires": [
+            [
+                "gfd_locate_fn"
+            ]
+        ]
+    },
+    {
+        "id": "gfd_locate_fn",
+        "type": "function",
+        "z": "gfd_tab",
+        "name": "Cell location fn",
+        "func": "\nconst id=msg.req.params.tagId, tags=global.get(\"tags\")||{}, t=tags[id], now=Date.now();\nfunction fail(code,error){msg.statusCode=code;msg.payload={error};return msg;}\nif(id!==\"GFD-3F9C\" || !t || !t.boardSeen || now-t.boardSeen>=6000)\n  return fail(409,\"Lucky's tag is offline. Check the USB connection.\");\nconst old=t.lookup;\nif(old && ((old.status===\"pending\" && now-old.started<7000) || (old.status===\"running\" && now-old.started<70000))){\n msg.payload={request:old.request};return msg;\n}\nt.lookup={request:String(now),started:now,status:\"pending\"};\nglobal.set(\"tags\",tags);\nmsg.payload={request:t.lookup.request};return msg;",
+        "outputs": 1,
+        "noerr": 0,
+        "x": 420,
+        "y": 1020,
+        "wires": [
+            [
+                "gfd_locate_out"
+            ]
+        ]
+    },
+    {
+        "id": "gfd_locate_out",
+        "type": "http response",
+        "z": "gfd_tab",
+        "name": "Cell location out",
+        "statusCode": "",
+        "headers": {},
+        "x": 630,
+        "y": 1020,
+        "wires": []
+    }
+]

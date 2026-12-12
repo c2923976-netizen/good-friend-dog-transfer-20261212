@@ -1,0 +1,44 @@
+{
+  "expo": {
+    "experiments": {},
+    "name": "Good Friend Dog",
+    "slug": "cpd-starter",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "cn.edu.xjtu.cpd.goodfrienddog",
+      "infoPlist": {
+        "NSAppTransportSecurity": {
+          "NSAllowsArbitraryLoads": true,
+          "NSAllowsLocalNetworking": true
+        },
+        "NSLocalNetworkUsageDescription": "Good Friend Dog talks to the team's Node-RED server and the dog tag on your Wi-Fi.",
+        "NSLocationWhenInUseUsageDescription": "Good Friend Dog shows you and your dog on the live map.",
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "package": "cn.edu.xjtu.cpd",
+      "adaptiveIcon": {
+        "backgroundColor": "#E6F4FE",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      }
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Good Friend Dog uses your photos for your dog's profile picture and gallery."
+        }
+      ]
+    ]
+  }
+}

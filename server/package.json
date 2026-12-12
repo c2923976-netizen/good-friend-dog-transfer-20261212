@@ -1,0 +1,12 @@
+{
+  "name": "good-friend-dog-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Good Friend Dog server (Node-RED): chats between owners + the tag's mode. Start with: npm start",
+  "scripts": {
+    "start": "node-red --userDir . --settings settings.lan.cjs flows.json"
+  },
+  "dependencies": {
+    "node-red": "^5.0.10"
+  }
+}

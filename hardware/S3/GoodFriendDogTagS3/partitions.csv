@@ -1,0 +1,9 @@
+# Flash layout for the 16 MB ESP32-S3 tag (Arduino uses this file because it sits next to the sketch).
+# nvs keeps its usual place, so the saved "lost" state survives. app0 = the program (3 MB),
+# spiffs = the web app files for stage mode (LittleFS uses this partition, about 12.9 MB).
+# Name,   Type, SubType,  Offset,   Size
+nvs,      data, nvs,      0x9000,   0x5000
+otadata,  data, ota,      0xe000,   0x2000
+app0,     app,  ota_0,    0x10000,  0x300000
+spiffs,   data, spiffs,   0x310000, 0xCE0000
+coredump, data, coredump, 0xFF0000, 0x10000
