@@ -11,6 +11,15 @@ if (!Number.isInteger(body.me) || !Number.isInteger(body.myDogId) ||
 const dogs = global.get('nfcProfiles') || [];
 const mine = dogs.find(d => d.id === body.myDogId && d.ownerId === body.me);
 const other = dogs.find(d => d.tagId === body.scannedTagId);
+const current = other && (global.get("tags") || {})[other.tagId];
+if (other && current?.mode === "lost") {
+  if (body.me === other.ownerId) return fail(409, "This is your own dog tag.");
+  if (!dogs.some(d => d.ownerId === body.me) && !(global.get("users") || []).some(u => u.id === body.me))
+    return fail(403, "Choose a demo profile first.");
+  const {id, name, breed, age, tagId, ownerName, vaccineValidUntil} = other;
+  msg.payload = {lost:true, dog:{id, name, breed, age, tagId, ownerName, vaccineValidUntil, lostSince:current.updated, status:"lost"}};
+  return msg;
+}
 if (!mine) return fail(403, 'This dog is not registered for the selected demo identity.');
 if (!other) return fail(404, 'This NFC tag is not registered.');
 if (mine.ownerId === other.ownerId) return fail(409, 'This is your own dog tag.');

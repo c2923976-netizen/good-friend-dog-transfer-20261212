@@ -21,6 +21,7 @@ import { Image, ScrollView, StyleSheet, Text, View } from "react-native"; // 构
 import { theme } from "../theme";
 import { FRIENDS } from "../data/mock"; // 朋友狗(我们唯一的数据源)
 // TagScreen 绘制物理狗牌显示的颜色( 每个模式闪烁的颜色)。
+import LostHelp from "../components/LostHelp";
 import TagScreen from "../components/TagScreen";
 import { getTag, onTagChange } from "../data/tagSimulator"; // 读取虚拟狗牌并跟随其更改
 // 谜语Board = 友谊谜:朋友的照片四张,每次会议一张。
@@ -42,6 +43,8 @@ export default function DogResultScreen({ route, navigation }) { // 持有 TapSc
   const dog = FRIENDS.find((f) => f.id === route.params.id);
   // 当这只狗被报告丢失时, 真实的( 然后显示红色的“ Lost” 徽章)。
   const lost = dog.status === "lost";
+  const [report,setReport] = useState(null);
+  const found = report?.dog === dog ? report.request : null;
   // "Add to Contacts" button: becomes "Contact card opened ✓" after a tap
   const [contactSaved, setContactSaved] = useState(false);
 
@@ -73,7 +76,7 @@ export default function DogResultScreen({ route, navigation }) { // 持有 TapSc
           {/* goBack() 返回到磁屏 */}
           <BackButton label="Tap" onPress={() => navigation.goBack()} />
           {/* 食堂:只当狗失落时显示红色警徽,否则就什么都不(null) */}
-          {lost ? <Text style={styles.badgeLost}>● Lost</Text> : null}
+          {lost && !found ? <Text style={styles.badgeLost}>● Lost</Text> : null}
         </View>
 
         <View>
@@ -82,6 +85,7 @@ export default function DogResultScreen({ route, navigation }) { // 持有 TapSc
         </View>
 
         {/* “ MET” 组; 屏幕打开后80米内弹出 */}
+        {lost ? <LostHelp key={dog.tagId + "-" + dog.lostSince} dog={dog} navigation={navigation} found={found} onFound={request => setReport({dog,request})} /> : <>
         <PopIn delay={80} style={styles.groupCard}>
           <View style={styles.darkTop}>
             <View style={styles.ledRow}>
@@ -104,6 +108,7 @@ export default function DogResultScreen({ route, navigation }) { // 持有 TapSc
 
         {/* 白种人组。 `last` 最后一行中指“在“单线”下没有“单线”“单线”“单线”“ */}
         {/* OWNER group: who to contact (name, phone, email) */}
+        </>}
         <Text style={styles.sectionLabel}>OWNER</Text>
         <View style={styles.card}>
           <InfoRow label="Name" value={dog.ownerName} />

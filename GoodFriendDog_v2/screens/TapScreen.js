@@ -19,7 +19,7 @@ import { useEffect, useRef, useState } from "react"; // useState =屏幕的内�
 import { Alert, AppState, Image, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native"; // 构建构件
 import { theme, topSpace } from "../theme"; // 共享颜色和间距
 import { FRIENDS } from "../data/mock"; // 朋友狗(寻找扫描狗的名字和照片)
-import { getTag, activeDog, applyNfcMeeting } from "../data/tagSimulator"; // 假装读取附近狗牌 + REAL NFC helpers
+import { getTag, activeDog, applyNfcMeeting, applyNfcLost } from "../data/tagSimulator"; // 假装读取附近狗牌 + REAL NFC helpers
 // REAL NFC (team NFC handoff, Dec 2026): read the dog tag's NFC sticker, then save the meeting on Node-RED.
 import { readDogTag, cancelNfcScan } from "../services/nfcService";
 import { parseTagRecord } from "../services/nfcRecord";
@@ -84,6 +84,13 @@ export default function TapScreen({ navigation }) { // 屏幕; 导航打开其�
         requestId: "scan-" + Date.now() + "-" + Math.random().toString(36).slice(2),
       });
       if (token !== operation.current) return;
+      if (result.lost) {
+        const lostDog = applyNfcLost(result);
+        setScan({ id: lostDog.id, lost: true });
+        setPhase("found");
+        navigation.navigate("DogResult", {id: lostDog.id});
+        return;
+      }
       const confirmedDog = applyNfcMeeting(result, dogId); // puzzle piece, chat note, banner (+ "meet" vibration)
       setScan({ id: confirmedDog.id, interactionId: result.interactionId });
       setPhase("found");
@@ -128,17 +135,17 @@ export default function TapScreen({ navigation }) { // 屏幕; 导航打开其�
         <View style={styles.circleArea}>
           <View style={styles.ringsLayer}>
             {/* #30D158 = iOS 绿色深色;绿色;绿色;绿色;绿色; 绿色; 绿色; 绿色; 绿色; 绿色; theme.tint 品牌橙色 */}
-            <PulseRings color={found ? "#30D158" : theme.tint} size={250} fast={!found} />
+            <PulseRings color={found ? (scan.lost ? "#FF3B30" : "#30D158") : theme.tint} size={250} fast={!found} />
           </View>
           <View style={styles.orb}>
             {/* 输入={found}:只发现狗牌后狗才会一起点击 */}
-            <PuzzleDogs size={96} joined={found} />
+            <PuzzleDogs size={96} joined={found && !scan.lost} />
           </View>
         </View>
 
         {/* 状态线条: 找到绿狗名时, 灰色“ 准备”, 否则 */}
-        <Text style={found ? styles.statusFound : styles.statusReady}>
-          {found ? "✓ " + dog.name : phase === "scanning" ? "Hold your phone near the NFC tag" : phase === "loading" ? "Loading dog profile…" : MANUAL_TAG_ENTRY ? "Touch your iPhone to the dog’s NFC tag" : "Ready"}
+        <Text style={found ? [styles.statusFound, scan.lost && {color:"#C52B26"}] : styles.statusReady}>
+          {found ? (scan.lost ? dog.name + " is lost" : "✓ " + dog.name) : phase === "scanning" ? "Hold your phone near the NFC tag" : phase === "loading" ? "Loading dog profile…" : MANUAL_TAG_ENTRY ? "Touch your iPhone to the dog’s NFC tag" : "Ready"}
         </Text>
 
         {/* 结果行, 仅当找到时 (“: null” = 表示没有其它的绘制 )。

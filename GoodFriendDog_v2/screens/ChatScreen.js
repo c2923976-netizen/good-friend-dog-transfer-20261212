@@ -24,6 +24,7 @@ import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleShee
 import { Ionicons } from "@expo/vector-icons"; // 预制图标
 import { theme, topSpace } from "../theme"; // 应用程序的共享颜色
 // 朋友的狗(他们有狗页);, 朋友的狗(他们有狗页);, 朋友的狗(他们有狗页); 朋友的狗(他们有狗页); 朋友的狗(他们 chatPerson(d) = 任何人可以聊天,包括Lucky的所有人
+import { Linking as MapLink, Alert as MapAlert } from "react-native";
 import { FRIENDS, chatPerson, ownerPhotoOf } from "../data/mock";
 // 业主的全图(照片或缩写)
 import OwnerAvatar from "../components/OwnerAvatar";
@@ -163,11 +164,15 @@ export default function ChatScreen({ route, navigation }) { // 屏幕,导出为,
           // 如果我寄了真的话,下面的年刊 选右边,颜色和照片,我看,
           // - 地雷[无照片,右边有橙色泡泡;他们——>照片,左边有灰色泡泡。
           const mine = m.from === "me";
+          const pin = /^Spotted (.+) · https:\/\/maps\.apple\.com\/\?ll=(-?\d{1,2}\.\d{6}),(-?\d{1,3}\.\d{6})$/.exec(m.text);
           return ( // 绘制一个泡泡线
             <View key={m.id} style={[styles.line, mine ? styles.lineMine : null]}>
               {mine ? null : <OwnerAvatar name={friend.ownerName} photo={ownerPhotoOf(tag, friend)} size={28} />}
               <View style={mine ? styles.mine : styles.theirs}>
-                <Text style={mine ? styles.mineText : styles.theirsText}>{m.text}</Text>
+                {pin ? <Text accessibilityRole="link" style={[mine ? styles.mineText : styles.theirsText,{textDecorationLine:"underline"}]}
+                  onPress={() => MapLink.openURL("https://maps.apple.com/?ll="+pin[2]+","+pin[3]).catch(()=>MapAlert.alert("Maps unavailable",pin[2]+", "+pin[3]))}>
+                  {"📍 Spotted "+pin[1]+" · Open in Maps"}
+                </Text> : <Text style={mine ? styles.mineText : styles.theirsText}>{m.text}</Text>}
               </View>
               {/* 失败= 服务器无法连接到服务器, 因此其他电话没有接( 红色, 类似) iOS) */}
               {m.failed ? <Ionicons name="alert-circle" size={20} color={theme.danger} accessibilityLabel="Not delivered" /> : null}

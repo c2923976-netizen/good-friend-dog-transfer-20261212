@@ -43,7 +43,7 @@ import { useEffect, useState } from "react";
 // StyleSheet.hairlineWidth = 屏幕可以绘制的最薄线( 用于标签栏的顶线)
 import { Alert, StyleSheet } from "react-native";
 // 虚拟狗狗牌:, 好吃的, 好吃的 getTag(现在读), onTagChange(要求了解每项变化
-import { activeDog, applyNfcMeeting, getTag, onTagChange, scanNfcTag } from "./data/tagSimulator";
+import { activeDog, applyNfcLost, applyNfcMeeting, getTag, onTagChange, scanNfcTag } from "./data/tagSimulator";
 import { postNfcScan } from "./services/server";
 // NFC sticker: read "?tag=GFD-..." from the web link the sticker opened (services/nfcLink.js)
 import { readNfcTag, listenForNfcTags } from "./services/nfcLink";
@@ -241,7 +241,7 @@ export default function App() {
         if (current.server.url !== url || current.server.me !== me) {
           throw new Error("The selected server or owner changed. Open the tag again.");
         }
-        const dog = applyNfcMeeting(result, dogId);
+        const dog = result.lost ? applyNfcLost(result) : applyNfcMeeting(result, dogId);
         openDog({ id: dog.id, interactionId: result.interactionId });
       })
       .catch((error) => Alert.alert("无法记录见面", error.message));

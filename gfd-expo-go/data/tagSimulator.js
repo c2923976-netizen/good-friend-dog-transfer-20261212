@@ -208,7 +208,7 @@ function loadOwnerDogs(user) {
   } : freshDogState(dog);
   update({
     dogs: [dog], activeDogId: user.id, profile, lastMet: {}, likes: {}, barks: [], contacts: [],
-    nfcInteractions: [], lostFriend: null, justMet: null, hardware: initialOwner.hardware,
+    nfcInteractions: [], lostFriend: null, justMet: null, lastLostAt:0, lastStatusChange:0, hardware: initialOwner.hardware,
     chats: {}, recent: [], alerts: [], unread: {}, log: [], ...start, ...ownerDogs.get(user.id)
   });
 }
@@ -353,7 +353,7 @@ export function setStatus(status) { // 标记丢失或找到的狗
   const dogs = tag.dogs.map((d) => (d.id === tag.activeDogId ? { ...d, status: status } : d));
   // 丢失: 救狗。找到: 救狗,清空陌生人的水龙头清单。
   // 日志的文字是"Lucky报告丢失"或"Lucky在家",
-  update(status === "lost" ? { dogs: dogs } : { dogs: dogs, lostTaps: [] }, dog.name + (status === "lost" ? " reported lost" : " is home"));
+  update(status === "lost" ? { dogs: dogs, lastLostAt: Date.now(), lastStatusChange:Date.now() } : { dogs: dogs, lostTaps: [], lastStatusChange:Date.now() }, dog.name + (status === "lost" ? " reported lost" : " is home"));
   applyMode(status === "lost" ? "lost" : "identity"); // 红光如果丢失,则蓝色,如果发现红色,蓝色蓝色,如果
 }
 
@@ -854,6 +854,17 @@ async function pollHardware() {
     const revision = modeRevision;
     const answer = await fetchTag(url, tagId);
     if (tag.tagId !== tagId || tag.server.url !== url || tag.server.status !== "online") return;
+    if (answer.mode === "lost" && answer.updated && activeDog().status !== "lost" &&
+        answer.updated > (tag.lastStatusChange || 0)) {
+      const dogs = tag.dogs.map(d => d.id === tag.activeDogId ? {...d,status:"lost"} : d);
+      update({dogs,mode:"lost",screen:TAG_MODES.find(m=>m.id==="lost").screen,...MODE_LOOK.lost});
+    }
+    // Match the owner's Lost switch to the latest confirmed report.
+    if (answer.foundAt && answer.updated === answer.foundAt && answer.mode === "identity" &&
+        activeDog().status === "lost" && answer.foundAt > (tag.lastLostAt || 0)) {
+      const dogs = tag.dogs.map(d => d.id === tag.activeDogId ? {...d,status:"normal"} : d);
+      update({dogs,mode:"identity",lostTaps:[],screen:activeDog().name.toUpperCase()+" · TAP PHONE HERE",...MODE_LOOK.identity});
+    }
     const online = Boolean(answer.boardSeen) && answer.now - answer.boardSeen < 6000;
     const mode = online ? answer.boardMode : null;
     // Mirror confirmed hardware without sending another command to Node-RED.
@@ -1078,6 +1089,13 @@ export async function signInDemo(person, name, dog) {
 // (POST /gfd/interactions/scan). Only a meeting the server confirmed changes the app: puzzle piece,
 // chat note, banner (it buzzes "meet"). No random dog, and no command is sent to the LED or buzzer.
 // In: the server's answer { dog, interactionId, meetCount } and the id of my dog that scanned. Out: the dog.
+export function applyNfcLost(result) {
+  if (!result?.lost || result.dog?.status !== "lost" || !Number.isInteger(result.dog.id)) throw Error("Invalid lost dog.");
+  const dog = cacheNfcDog(result.dog);
+  update({});
+  return dog;
+}
+
 export function applyNfcMeeting(result, scanningDogId) {
   if (!result?.dog || !Number.isInteger(result.dog.id) || !result.interactionId || !Number.isInteger(result.meetCount)) {
     throw new Error("The server returned an invalid meeting. Please restart the updated Node-RED server.");

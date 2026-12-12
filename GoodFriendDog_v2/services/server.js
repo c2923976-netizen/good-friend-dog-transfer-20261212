@@ -148,3 +148,7 @@ export async function locateTag(base, tagId, alive) {
   }
   throw new Error("Location timed out. Tap Refresh to try again.");
 }
+
+export function postNfcFound(base, body) {
+  return post(base + "/gfd/interactions/found", body);
+}

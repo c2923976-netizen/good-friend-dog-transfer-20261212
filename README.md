@@ -1,6 +1,6 @@
 # Good Friend Dog
 
-2026 年 12 月 12 日晚版 · [给 GitHub 维护者的更新说明](GITHUB-UPDATE.md)
+2026 年 12 月 12 日ReportFound 版 · [给 GitHub 维护者的更新说明](GITHUB-UPDATE.md)
 
 ## 演示登录和互聊
 
@@ -14,6 +14,35 @@
 | Peng Yanqiao | Bobo | GFD-2C08 |
 
 用两台手机选择不同身份，进入 Messages 互发消息。保持两端在线，约每两秒同步一次。最近的聊天排在顶部。标有 Simulated reply 的内容是离线演示回复。新建身份不会自动注册实体 NFC 狗牌。当前定位硬件只连接 Lucky。
+
+## ReportFound 最新更新
+
+保留当前账号和狗牌绑定。GFD-7A21 始终对应 Ma Wenjun 的 Mochi。只有 Mochi 自身为 Lost 时，该贴纸才显示找回功能。正常扫码仍展示主人资料并记录见面。走失时可联系主人、确认发送手机选点、点击 Report found → Confirm found。确认后通知主人并将该狗牌恢复为 identity。仅扫码不解除走失，不增加拼图。演示账号无密码，请用模拟数据。
+
+相对 LostHelp 版的源码变动如下。两版 services/server.js 都需要保留 postNfcFound。合并时沿用目标仓库的环境配置。Node-RED 需要同步更新扫码、报告找到、消息处理三个逻辑，新增 POST /gfd/interactions/found。现有流程共 48 个节点，13 个 HTTP 入口。合并后重启 Node-RED，重新加载 Expo Go，原生版需重新编译。历史资料以本页顶部为准。
+
+- GoodFriendDog_v2/components/LostHelp.js
+- GoodFriendDog_v2/data/tagSimulator.js
+- GoodFriendDog_v2/screens/DogResultScreen.js
+- GoodFriendDog_v2/services/server.js
+- gfd-expo-go/components/LostHelp.js
+- gfd-expo-go/data/tagSimulator.js
+- gfd-expo-go/screens/DogResultScreen.js
+- gfd-expo-go/services/server.js
+- server/flows.json
+- server/nfc-found-function.js
+- server/nfc-scan-function.js
+- server/sync-nfc-functions.cjs
+
+离线验证请在解压根目录执行 node test-found-test.cjs 和 node test-found-ui.cjs，再执行原有测试。不要操作真实狗牌或发送真实位置。
+
+## 此前的 LostHelp 更新
+
+两版 App 都要合并 App.js、data/tagSimulator.js、screens/TapScreen.js、screens/DogResultScreen.js、screens/ChatScreen.js 和新增的 components/LostHelp.js、components/LostHelp.web.js。同步更新 server/flows.json 与 server/nfc-scan-function.js，保留流程中的 gfd_nfc_scan_fn、gfd_send_fn 两处改动。重启 Node-RED 后再测试。只更新前端无法识别走失状态。
+
+以 Ma Wenjun 登录并将 Mochi 设为 Lost，另一台手机以 Huanxu An 登录，扫 Mochi 贴纸或输入 GFD-7A21。应直接出现红色走失卡，允许发消息、拨号和分享发现地点。扫描不会增加见面数或拼图，也不会解除 Lost。选择 Share sighting location 后允许手机定位，轻点地图修正，确认发送后，主人在聊天里点 Open in Maps。取消时不发送。网页端仅提示联系主人，位置选择在手机端。
+
+演示身份没有密码。位置会保存在本机 Node-RED 聊天中，请用模拟点验证。公开版用示例电话，请勿拨打。离线测试 test-lost-help.cjs 使用内存数据，无需连接硬件。
 
 ## 在另一台电脑运行
 
