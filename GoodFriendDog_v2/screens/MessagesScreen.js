@@ -95,7 +95,10 @@ export default function MessagesScreen({ navigation }) { // 屏幕,导出为,导
     <ScrollView style={styles.page} contentContainerStyle={styles.screen} keyboardShouldPersistTaps="handled">
       {/* 标题行: 左侧“ 查”, 右侧的橙“ 添加联系人” 按钮( 类似) iOS共弦按钮) */}
       <View style={styles.titleRow}>
-        <Text style={styles.title}>Chats</Text>
+        <View style={{flex:1}}>
+          <Text style={styles.title}>Chats</Text>
+          {tag.chatProfile ? <Text style={{color:"#68686F", fontSize:14, marginBottom:5}} numberOfLines={1}>Signed in as {tag.chatProfile.name} · {tag.chatProfile.dog}</Text> : null}
+        </View>
         <Pressable
           onPress={() => (adding ? closeForm() : setAdding(true))} // 打开窗体,如果是打开的,则关闭窗体
           onPressIn={() => buzz("light")} // 触碰时小振动

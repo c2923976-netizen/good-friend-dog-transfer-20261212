@@ -53,8 +53,8 @@ function examplePins(point) {
   });
   return [
     pin("friend", "mochi", "Mochi", -42, 114, 2),
-    pin("friend", "bobo", "Bobo", -108, 34, 3),
-    pin("friend", "coco", "Coco", -47, -72, 4),
+    pin("friend", "bobo", "Bobo", -108, 34, 4),
+    pin("friend", "coco", "Coco", -47, -72, 3),
     pin("park", "north", "Grove dog park", 43, 133),
     pin("park", "east", "East dog park", 99, 53),
     pin("vet", "clinic", "Pet clinic", 52, -111),
@@ -99,6 +99,7 @@ export default function LiveMapScreen({ navigation }) { // 导航让我们打开
     setProblem("");
     try {
       if (!current.server.url || current.server.status === "off") throw new Error("Connect to Node-RED in Settings.");
+      if (current.tagId !== "GFD-3F9C") throw new Error("No tracker connected for " + activeDog(current).name + ".");
       const result = await locateTag(current.server.url, current.tagId, () => request.current === id);
       if (id === request.current && result) {
         setFix({...result, tagId: current.tagId, url: current.server.url});

@@ -65,6 +65,7 @@ import DogResultScreen from "./screens/DogResultScreen"; // 扫描结果
 import ChatScreen from "./screens/ChatScreen"; // 与所有者进行一次聊天
 import CheckInsScreen from "./screens/CheckInsScreen"; // 步行和兽医看病
 import LiveMapScreen from "./screens/LiveMapScreen"; // LiveMapScreen.web.js 网上
+import DemoLoginScreen from "./screens/DemoLoginScreen";
 import WelcomeScreen from "./screens/WelcomeScreen"; // 启动时启动屏幕
 import TipsScreen from "./screens/TipsScreen"; // 搜索时的狗提示
 import SettingsScreen from "./screens/SettingsScreen"; // 应用程序、标记和服务器设置
@@ -206,6 +207,7 @@ export default function App() {
   // 状态: 显示中的屏幕名称(每次用户浏览时更新)
   const [screenName, setScreenName] = useState("MyDogHome");
   const [entered, setEntered] = useState(() => readNfcTag() !== null);
+  const [profile, setProfile] = useState(() => getTag().chatProfile);
   const [pendingMeeting, setPendingMeeting] = useState(null);
   const [navigationReady, setNavigationReady] = useState(false);
 
@@ -215,7 +217,7 @@ export default function App() {
   }), []);
 
   useEffect(() => {
-    if (!navigationReady || !pendingMeeting) return;
+    if (!profile || !navigationReady || !pendingMeeting) return;
     const { tagId, requestId } = pendingMeeting;
     setPendingMeeting(null);
     const openDog = (params) => navigationRef.navigate("Tap", {
@@ -243,7 +245,7 @@ export default function App() {
         openDog({ id: dog.id, interactionId: result.interactionId });
       })
       .catch((error) => Alert.alert("无法记录见面", error.message));
-  }, [navigationReady, pendingMeeting]);
+  }, [profile, navigationReady, pendingMeeting]);
   // 如果当前屏幕是暗幕之一, 则为真实( 包括 = " 它是否在列表中?" )
   const dark = DARK_SCREENS.includes(screenName);
   // 信件标签栏上徽章未读信件
@@ -258,7 +260,11 @@ export default function App() {
     setUnread(count(getTag()));
     // “ 订阅” : 给狗牌一个听众( 它会调用每个更改的函数)。
     // 所以每当消息到来或聊天被读到 徽章号码就会自动更新 周刊号码会自动更新 来
-    onTagChange((t) => setUnread(count(t)));
+    return onTagChange((t) => {
+      setUnread(count(t));
+      setProfile(t.chatProfile);
+      if (!t.chatProfile) setNavigationReady(false);
+    });
   }, []); // [ ]=仅一次
 
   // 在用户“进入”之前:只显示欢迎屏幕。
@@ -272,6 +278,15 @@ export default function App() {
         <WelcomeScreen onDone={() => setEntered(true)} />
       </PhoneFrame>
     );
+  }
+
+  if (!profile) {
+    return <SafeAreaProvider>
+      <PhoneFrame darkStatus={false}>
+        <StatusBar style="dark" />
+        <DemoLoginScreen />
+      </PhoneFrame>
+    </SafeAreaProvider>;
   }
 
   // 真正的应用程序。从外部到以下各处:

@@ -1,6 +1,23 @@
-# GoodFriendDog 换机指南
+# Good Friend Dog
 
-这是 2026 年 12 月 12 日的项目源码包。建议先在新 Mac 上用 Expo Go 验证，再用 Xcode 安装独立版。下文各终端均从解压后的 GoodFriendDog 文件夹开始。首次安装依赖需要联网。建议使用 Node.js 24 和 npm、Python 3。旧版交接资料在 docs 中，启动和联网方式以本页为准。
+2026 年 12 月 12 日晚版 · [给 GitHub 维护者的更新说明](GITHUB-UPDATE.md)
+
+## 演示登录和互聊
+
+打开 App 后，在 **Sign in** 选择一个已有身份，或在 **New profile** 填写姓名和狗名后点击 **Join as new user**。在 **My Dog → Settings → Sign out** 切换身份。仅用于课堂演示，任何人都可选择已有身份并查看该身份的消息。请只使用演示数据和可信局域网。
+
+| 聊天用户 | 狗狗 | NFC 狗牌 |
+|---|---|---|
+| Huanxu An | Lucky | GFD-3F9C |
+| Ma Wenjun | Mochi | GFD-7A21 |
+| Yu Haoyang | Coco | GFD-9B55 |
+| Peng Yanqiao | Bobo | GFD-2C08 |
+
+用两台手机选择不同身份，进入 Messages 互发消息。保持两端在线，约每两秒同步一次。最近的聊天排在顶部。标有 Simulated reply 的内容是离线演示回复。新建身份不会自动注册实体 NFC 狗牌。当前定位硬件只连接 Lucky。
+
+## 在另一台电脑运行
+
+以下命令从解压后的 GoodFriendDog-Mac 根目录执行。首次恢复依赖需要联网。建议使用 Node.js 24 和 npm，USB 桥接在 Mac 上需要 Python 3。只合并源码到 GitHub 时不必先安装依赖。docs 中保留了早期交接资料，启动、用户绑定和测试以本页为准。
 
 ## 1. 配置网络并启动 Node-RED
 
@@ -28,7 +45,7 @@ npm start
 python3 gfd_usb.py
 ```
 
-如果检测到多个串口，运行 `ls /dev/cu.*`，拔插对比后指定新增端口，如 `python3 gfd_usb.py /dev/cu.usbmodem1234`。保持桥接运行。原板通常无需重刷。hardware/S3 中有 Arduino 源码和配置样例，hardware 下的 bin 仅为应用固件，不含引导程序和分区表。
+如果检测到多个串口，运行 `ls /dev/cu.*`，拔插对比后指定新增端口，如 `python3 gfd_usb.py /dev/cu.usbmodem1234`。保持桥接运行。原板通常无需重刷。hardware/S3 中有 Arduino 源码和配置样例，本源码包不含本机编译的 bin 文件。
 
 ## 3. 运行 Expo Go 版
 
@@ -40,7 +57,7 @@ npm ci --legacy-peer-deps
 npx expo start --lan --port 8082 --clear
 ```
 
-用 iPhone 相机扫描新二维码，在兼容 SDK 58 的 Expo Go 中打开，允许本地网络访问。此模式需要保持 Expo、Node-RED 和硬件桥接运行。
+用 iPhone 相机扫描新二维码，在兼容 SDK 58 的 Expo Go 中打开，允许本地网络访问。登录和聊天需要保持 Expo 与 Node-RED 运行。要连接实体狗牌时再运行 USB 桥接。
 
 ## 4. 安装独立 iPhone 版
 
@@ -59,18 +76,18 @@ open GoodFriendDog.xcworkspace
 ## 5. 换机后验证
 
 - 地图按钮为橙色时显示，灰色时隐藏。Friends 是狗狗照片，Dog parks 是绿底树，Vets 是蓝底白加号，Lost alerts 是红底白叹号。四个开关互相独立。Lucky 有坐标时保留头像。周围七个示例点标有 Demo，不代表真实好友、设施或走失事件。
-- 打开地图和手动刷新会请求物联卡基站定位，可能消耗流量并向定位服务提交基站信息。精度受网络环境限制。切换筛选不请求定位。
+- 以 Lucky 登录后，打开地图和手动刷新会请求物联卡基站定位，可能消耗流量并向定位服务提交基站信息。精度受网络环境限制。切换筛选不请求定位。
 - Mochi 贴纸编号是 GFD-7A21。独立版沿用 iPhone 快捷指令的 NFC 自动化。触发后将当前日期格式化为 `yyyyMMddHHmmss`，把格式化日期变量紧接在下方网址末尾，再用 Open URLs 打开文本。请勿插入空格或换行。
 
 ```text
 cn.edu.xjtu.cpd.goodfrienddog://meeting?tag=GFD-7A21&request=tag-
 ```
 
-- 使用 Lucky 身份，确认能打开 Tap 详情、看到主人联系方式、见面数和拼图更新。短时间重复扫描有防重机制。自动化保留在原手机，换手机需重建。Expo Go 可手动输入标签编号，原生链接指向独立 App。
-- 离线模拟测试在安装依赖后从根目录运行 `node test-map-demo.cjs`、`node test-cell.cjs`、`node test-replies.cjs`、`node server/test-nfc.cjs` 和 `node server/test-nfc-ui.js`。
+- 选择 Huanxu An（Lucky）登录后，确认能打开 Tap 详情、看到主人联系方式、见面数和拼图更新。短时间重复扫描有防重机制。自动化保留在原手机，换手机需重建。Expo Go 可手动输入标签编号，原生链接指向独立 App。
+- 离线模拟测试在安装依赖后从根目录运行 `node test-login.cjs`、`node test-owners.cjs`、`node test-map-demo.cjs`、`node test-cell.cjs`、`node test-replies.cjs`、`node server/test-nfc.cjs` 和 `node server/test-nfc-ui.js`。
 
 ## 迁移范围
 
 首次执行 setup.cjs 会生成 server/network.local.json 和两版的 .env.local。原手机旧安装包仍使用旧配置。换机需重新扫码或重新编译安装。以后局域网地址变化时可重跑配置，重启服务并重新加载 Expo，必要时重新编译独立版。
 
-本包不含个人证书、签名私钥、Wi-Fi 密码、历史聊天、定位和见面记录、手机本地存档、已安装依赖或构建缓存。请保留旧设备上的数据。包内 SHA256SUMS 可在首次运行前用 `shasum -a 256 -c SHA256SUMS` 核对。
+本包不含个人证书、签名私钥、Wi-Fi 密码、历史聊天、定位和见面记录、手机本地存档、已安装依赖或构建缓存。请保留旧设备上的数据。解压后若有 SHA256SUMS，可在首次运行前用 `shasum -a 256 -c SHA256SUMS` 核对。

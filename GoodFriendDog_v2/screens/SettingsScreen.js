@@ -162,6 +162,21 @@ function ServerSection({ tag }) { // 观察员集团的组成部分
   }
   // 应用程序现已打开的其他所有者姓名()e.g阳 阳 ) )???????
   const onlineNames = s.online.map((id) => (chatPerson(id) ? chatPerson(id).ownerName : "?")).join(", "); // ids - > 所有人名,与逗号相连接
+  if (tag.chatProfile) {
+    return (
+      <View>
+        <View style={styles.groupHead}><Text style={styles.groupTitle}>CHAT PROFILE</Text></View>
+        <View style={styles.group}>
+          <Row icon="person" color={IOS.tint} label={tag.chatProfile.name} value={tag.chatProfile.dog} />
+          <Row icon="cloud" color="#5856D6" label="Server" value={look.text} />
+          <Pressable accessibilityRole="button" onPress={disconnectServer} style={rowHighlight}>
+            <View style={styles.actionRow}><Text style={[styles.actionText, {color:theme.danger}]}>Sign out</Text></View>
+          </Pressable>
+        </View>
+        <Text style={styles.foot}>{s.url}{onlineNames ? "\nOnline now: " + onlineNames : ""}</Text>
+      </View>
+    );
+  }
   return ( // 绘制 ERVER 区域
     <View>
       <View style={styles.groupHead}>

@@ -33,7 +33,7 @@
 //   属于私人助手,仅在此文件中使用。
 
 // 种子(启动)数据来自(启动)(启动)(启动)(启动)(启动)(启动)(启动)(启动)(启动)(启动) mock.js第一只狗 朋友 入住登记 狗牌模式......,我...,我...,我...,我...,我...,我...,
-import { myDog, FRIENDS, CHECKINS, TAG_MODES, STAND_IN_PHOTOS, VET_URL, CHAT_PEOPLE, chatPerson, addChatPerson, cacheNfcDog } from "./mock"; // 启动数据与聊天帮助
+import { myDog, FRIENDS, CHECKINS, TAG_MODES, STAND_IN_PHOTOS, VET_URL, CHAT_PEOPLE, chatPerson, addChatPerson, cacheNfcDog, selectOwnerFriends } from "./mock"; // 启动数据与聊天帮助
 import { USE_REAL_TAG, sendTagStatus } from "../services/tagService"; // + 与它交谈的函数机交换键机交换键+机交换键
 // 缩略 Node-RED 服务器( 文件夹“ 服务器 ” ): 电话 + 标记模式( ) 之间的真正聊天 (% 1)services/server.js)
 import { DEFAULT_SERVER, DEFAULT_ME, cleanUrl, ping, postMessage, fetchInbox, postTagMode, fetchTag, joinServer, fetchUsers } from "../services/server"; // 服务器地址、我是谁、服务器呼叫
@@ -100,7 +100,7 @@ function freshDogState(dog) { // 没有保存状态的狗的起始值
   return { // 新狗标记状态
     tagId: dog.tagId, // 狗的狗牌ID狗的狗牌
     mode: dog.status === "lost" ? "lost" : "identity", // 以丢失或身份模式开始
-    screen: TAG_MODES.find(m => m.id === (dog.status === "lost" ? "lost" : "identity")).screen, // 仅在丢失时标记上的单词
+    screen: TAG_MODES.find(m => m.id === (dog.status === "lost" ? "lost" : "identity")).screen.replace(/^LUCKY/, () => dog.name.toUpperCase()), // 仅在丢失时标记上的单词
     led: look.led, // 光色色
     ledText: look.ledText, // 光线如何闪烁,光如何闪烁,
     sound: look.sound, // 声音狗牌
@@ -140,8 +140,8 @@ let tag = { // 在一个对象中将整个 AP 状态
   likes: {}, // 照片里我喜欢的照片:{, {, photoId: 真实 : : true } : true :
   lostTaps: [], // 迷路时窃取Lucky狗牌的人
   lostFriend: null, // 朋友的狗现在失落的id( 警告 + 红卡在页面上)
-  meets: { 2: 3, 3: 2, 4: 1 }, // 朋友见面 id = 友谊谜题的片段 (狗的朋友 = 此处的id)
-  lastMet: { 2: "today 09:41", 3: "15 Nov", 4: "2 Nov" }, // 当每个朋友的情谊被相会的时候,
+  meets: { 2: 3, 3: 1, 4: 2 }, // 朋友见面 id = 友谊谜题的片段 (狗的朋友 = 此处的id)
+  lastMet: { 2: "today 09:41", 3: "2 Nov", 4: "15 Nov" }, // 当每个朋友的情谊被相会的时候,
   recent: [2, 3, 4], // 朋友ids, 最近第一次见面( 历史命令) Name
   justMet: null, // 狗在最后一次自拍中相遇(在历史中标记为“NEW”),
   barks: [], // 被发送到朋友狗牌的 树皮
@@ -157,13 +157,13 @@ let tag = { // 在一个对象中将整个 AP 状态
       { id: 22, from: "me", text: "👋 Hi!", time: "07:55" }, // 我的信息
       { id: 23, from: "them", text: "😄 Hi from us too!", time: "07:56" }, // 回答者的答复
     ],
-    3: [ // 与 Bobo 的所有人聊天
+    4: [ // 与 Bobo 的所有人聊天
       { id: 31, from: "event", text: "🐾 Lucky met Bobo", time: "15 Nov" }, // 会议各次会议的会议安排和会议
       { id: 32, from: "them", text: "Walk at Parco Sempione tonight? 🐩", time: "08:15" }, // 其信件( 尚未读取)
     ],
-    4: [{ id: 41, from: "event", text: "🐾 Lucky met Coco", time: "2 Nov" }], // 与 Coco 的老板聊天: 只有会议
+    3: [{ id: 41, from: "event", text: "🐾 Lucky met Coco", time: "2 Nov" }], // 与 Coco 的老板聊天: 只有会议
   },
-  unread: { 3: 1 }, // 每个朋友 ID (信件标签标记) 的未读信件
+  unread: { 4: 1 }, // 每个朋友 ID (信件标签标记) 的未读信件
   // 缩 Node-RED 服务器 (设置, 服务器) URL = 其地址, = 其地址, = 其地址, e.g. "http://192.168.1.20:1880".
   // 手机是谁(狗牌:1 = 幸运的主人) 状态:"关闭"(即聊天,没有人真实),
   // 连接,在线,离线,现在无法获取服务器。
@@ -177,6 +177,42 @@ let tag = { // 在一个对象中将整个 AP 状态
 
 // 当狗牌狗牌更改时( 回回, W3S2) 调用函数
 // 每个订阅的屏幕都为此列表添加一个函数。
+// Keep dog edits separate when people share the same phone.
+const initialOwner = tag;
+const ownerDogs = new Map();
+
+function saveOwnerDogs() {
+  if (!tag.chatProfile) return;
+  const { dogs, activeDogId, profile, likes, lastMet, lostFriend, barks, nfcInteractions, contacts } = tag;
+  ownerDogs.set(tag.chatProfile.id, {
+    ...packDogState(tag), dogs, activeDogId, profile, likes, lastMet, lostFriend, barks, nfcInteractions, contacts
+  });
+}
+
+function loadOwnerDogs(user) {
+  selectOwnerFriends(user.id);
+  const source = CHAT_PEOPLE.find(d => d.id === user.id);
+  const dog = source ? {
+    ...source, age: String(source.age), vaccine: source.vaccineValidUntil,
+    photoRunning: source.photoRunning || source.photo, walkHistory: source.id === myDog.id
+  } : {
+    id: user.id, name: user.dog || "My dog", ownerName: user.name, breed: "Mixed", age: "1",
+    tagId: "DEMO-" + user.id, status: "normal", vaccine: "Not set", gallery: [],
+    photo: NEW_DOG_PHOTO, photoRunning: NEW_DOG_PHOTO
+  };
+  const profile = {
+    ownerName: user.name, ownerPhone: dog.ownerPhone || "", ownerEmail: dog.ownerEmail || "", ownerPhoto: null
+  };
+  const start = user.id === myDog.id ? {
+    ...packDogState(initialOwner), lastMet: initialOwner.lastMet
+  } : freshDogState(dog);
+  update({
+    dogs: [dog], activeDogId: user.id, profile, lastMet: {}, likes: {}, barks: [], contacts: [],
+    nfcInteractions: [], lostFriend: null, justMet: null, hardware: initialOwner.hardware,
+    chats: {}, recent: [], alerts: [], unread: {}, log: [], ...start, ...ownerDogs.get(user.id)
+  });
+}
+
 const listeners = []; // 开始时为空; 屏幕添加回调
 
 // 阅读标记, 以现在的状态读取它。 屏幕使用它来第一个 useState 值。
@@ -271,7 +307,7 @@ function applyMode(modeId) { // 将狗牌的外观更改为模式
   const mode = TAG_MODES.find((m) => m.id === modeId); // 模式的狗牌和狗牌单词
   const look = MODE_LOOK[modeId]; // 模式的光和声音
   update( // 狗牌上保存新模式
-    { mode: modeId, screen: mode.screen, led: look.led, ledText: look.ledText, sound: look.sound }, // 新模式、 单词、 光和声音
+    { mode: modeId, screen: mode.screen.replace(/^LUCKY/, () => activeDog().name.toUpperCase()), led: look.led, ledText: look.ledText, sound: look.sound }, // 新模式、 单词、 光和声音
     "Tag → " + mode.label + " mode" // 日志线, e.g“ 塔格 - > 丢失模式
   );
   // 服务器 : 也告诉服务器, 因此真实狗牌 (ESP32C3) 可以从服务器上读取它的新模式。
@@ -364,6 +400,8 @@ function withMessage(friendId, from, text, extra) { // 为新消息创建聊天�
   return { // 更新修改 ()
     chats: { ...tag.chats, [friendId]: [...(tag.chats[friendId] || []), message] }, // 复制聊天, 将信件添加到此朋友的列表
     unread: { ...tag.unread, [friendId]: unreadNow }, // 此朋友的新未读数
+    // Newest chat first (12 Dec 2026): any new message, mine too, moves this chat to the top of Messages.
+    recent: [friendId, ...tag.recent.filter((id) => id !== friendId)],
   };
 }
 
@@ -638,7 +676,7 @@ export function sendMessage(friendId, text, demoAnswer) { // 聊天屏幕发送�
       const eligible = () => {
         const live = tag.server;
         const list = tag.chats[friendId] || [];
-        return live.url === session.url && live.me === session.me && live.status === "online" &&
+        return live.session === session.session && live.url === session.url && live.me === session.me && live.status === "online" &&
           !live.online.includes(friendId) && list[list.length - 1]?.id === id;
       };
       setTimeout(async () => {
@@ -653,6 +691,7 @@ export function sendMessage(friendId, text, demoAnswer) { // 聊天屏幕发送�
         }
       }, 1500);
     }, () => {
+      if (session.session !== tag.server.session) return;
       buzz("failed"); // VIBRATIONS: error buzz, the message did not get through
       const list = (tag.chats[friendId] || []).map((m) => (m.id === id ? { ...m, failed: true } : m));
       update({ chats: { ...tag.chats, [friendId]: list } }, "Not delivered to " + friend.ownerName + ": server not reachable"); // 保存标记列表+日志行
@@ -681,6 +720,7 @@ function addSimulatedReply(friendId, friend, text, demoAnswer) {
 // 如何运作:每两秒钟, 手机就问服务器“给我任何新消息?” (poling)。
 // 新的进 tag.chats 类似任何其他消息, 所以消息和聊天不需要更改。
 let pollTimer = null; // 重复计时器( 重复计时器) (C), 和setInterval关闭服务器时无效
+let chatSession = 0;
 let serverSince = 0; // 最新服务器消息的时间( ms) 时间; 0 = 尚未
 let demoChats = null; // 服务器在运行时放放
 
@@ -693,13 +733,14 @@ function serverPerson(user) {
 // Ask Node-RED who has joined, and add anyone new to Messages (so their messages are never skipped).
 async function syncUsers() {
   const s = tag.server;
-  const answer = await fetchUsers(s.url); // { users: [{ id, name, dog, online }] }
+  const answer = await fetchUsers(s.url);
+  if (s.session !== tag.server.session) return true; // { users: [{ id, name, dog, online }] }
   // The server was reset (DELETE /gfd/users) and my joined user is gone: forget it, so my old number
   // can't clash with someone new. The phone goes back to Lucky's owner until I tap Join again.
   if (s.me > 100 && !answer.users.some((u) => u.id === s.me)) {
     try { globalThis.localStorage?.removeItem(SAVED_USER_KEY); } catch {}
     update({}, "Your chat user was removed on the server: join again in Settings");
-    connectServer(s.url, DEFAULT_ME);
+    disconnectServer();
     return true; // tells pollServer to stop this round (connectServer starts a fresh one)
   }
   let recent = tag.recent; // the chat order in Messages
@@ -741,11 +782,13 @@ export async function joinAsNewUser(url, name, dog) {
 async function pollServer() { // 任何消息吗? 请求服务器
   const s = tag.server; // 服务器设置的短名称NameName
   if (s.status === "off") return; // 服务器关闭已关闭: 不做任何操作
-  const firstLoad = serverSince === 0; // = 古老历史:没有旗帜
+  const firstLoad = !s.inboxReady; // = 古老历史:没有旗帜
   try { if (await syncUsers()) return; } catch (e) {} // REAL USERS: learn new people first (an old server without /gfd/users is fine)
   try { // 请求可能失败(无网络)
     if (s.status === "offline" && s.url === DEFAULT_SERVER) await ping(s.url);
-    const answer = await fetchInbox(s.url, s.me, serverSince); // 等待服务器的回复服务器的答案
+    if (s.session !== tag.server.session) return;
+    const answer = await fetchInbox(s.url, s.me, serverSince);
+    if (s.session !== tag.server.session) return; // 等待服务器的回复服务器的答案
     // 从当前值开始, 并为每次变化( 位置上不改变) 创建新对象( 从未改变) Name Name
     let chats = tag.chats; // 当前聊天
     let unread = tag.unread; // 当前未读计数
@@ -781,11 +824,12 @@ async function pollServer() { // 任何消息吗? 请求服务器
     const onlineChanged = JSON.stringify(answer.online) !== JSON.stringify(s.online);
     // 只有在有东西真的改变时才重新绘制屏幕( 不是每两秒一次)Name
     if (s.status === "offline") buzz("connected"); // VIBRATIONS: the server is back
-    if (changed || onlineChanged || s.status !== "online") {
-      update({ chats, unread, alerts, recent, server: { ...tag.server, status: "online", online: answer.online } }, s.status !== "online" ? "Server back online" : undefined); // 全部保存; 只在重新上网时才登录
+    if (firstLoad || changed || onlineChanged || s.status !== "online") {
+      update({ chats, unread, alerts, recent, server: { ...tag.server, status: "online", inboxReady: true, online: answer.online } }, s.status !== "online" ? "Server back online" : undefined); // 全部保存; 只在重新上网时才登录
     }
   } catch (e) { // 请求失败请求请求失败
     // 无答复()Wi-Fi 下楼,笔记本电脑睡觉... : 显示“ 离线” 一次; 计时器一直在尝试
+    if (s.session !== tag.server.session) return;
     if (tag.server.status === "online") { buzz("disconnected"); update({ server: { ...tag.server, status: "offline", online: [] } }, "Server not reachable"); } // VIBRATIONS: warning when the server drops
   }
   pollHardware(); // also ask what the real tag shows (below)
@@ -848,7 +892,8 @@ export async function connectServer(url, me) { // 设置: 连接按钮
   if (pollTimer) clearInterval(pollTimer); // 先停止一个老的计时器
   pollTimer = null; // 没有计时器运行中
   if (base === "") return false; // 无地址:无法连接
-  update({ server: { url: base, me: me, status: "connecting", online: [] } }, "Connecting to " + base); // 设置显示“ 连接 ”
+  const session = ++chatSession;
+  update({ server: { session, url: base, me: me, status: "connecting", online: [] } }, "Connecting to " + base); // 设置显示“ 连接 ”
   try { // 平方可能会失败
     await ping(base); // 服务器在吗?
   } catch (e) { // 无答复无答复
@@ -863,19 +908,23 @@ export async function connectServer(url, me) { // 设置: 连接按钮
   serverSince = 0; // 先先获取整个历史
   // 包括我(过滤者), 列出身份(地图)(地图)(图)(图)
   const others = CHAT_PEOPLE.filter((p) => p.id !== me).map((p) => p.id);
-  update({ chats: {}, unread: {}, recent: others, server: { ...tag.server, status: "online" } }, "Connected as " + (chatPerson(me) ? chatPerson(me).ownerName : "user " + me)); // 空聊天, 在线状态
+  update({ chats: {}, unread: {}, alerts: [], recent: others, server: { ...tag.server, status: "online" } }, "Connected as " + (chatPerson(me) ? chatPerson(me).ownerName : "user " + me)); // 空聊天, 在线状态
   await pollServer(); // 立即马上接取留言
+  if (tag.server.session !== session) return false;
   pollTimer = setInterval(pollServer, 2000); // 每隔2秒一次
   return true; // 连接连接
 }
 
 // 关闭服务器: 停止获取并恢复演示聊天( 加上他们的假名回答)。
 export function disconnectServer() { // 设置: 断开按钮
+  saveOwnerDogs();
   if (pollTimer) clearInterval(pollTimer); // 停止询问服务器
   pollTimer = null; // 现在没有计时器
   const restore = demoChats || {}; // 保存的演示聊天( 或无)
   demoChats = null; // 不再有任何保留,
-  update({ ...restore, server: { ...tag.server, status: "off", online: [] } }, "Server off: demo chats"); // 将演示聊天带回,服务器关闭
+  openChatId = null;
+  serverSince = 0;
+  update({ ...restore, chatProfile: null, unread: {}, alerts: [], chats: {}, recent: [], server: { ...tag.server, session: ++chatSession, status: "off", online: [] } }, "Server off: demo chats"); // 将演示聊天带回,服务器关闭
 }
 
 
@@ -982,7 +1031,33 @@ export function setBattery(level) { // 狗牌报告电池级
 // REAL USERS: if this browser joined before, come back as that person (not as Lucky's owner).
 const rememberedUser = savedUser();
 if (rememberedUser) addChatPerson(serverPerson(rememberedUser));
-if (DEFAULT_SERVER) connectServer(DEFAULT_SERVER, rememberedUser ? rememberedUser.id : DEFAULT_ME);
+// Wait for a profile choice before opening any inbox.
+export async function signInDemo(person, name, dog) {
+  const base = DEFAULT_SERVER;
+  let selected = person;
+  try {
+    await ping(base);
+    const { users } = await fetchUsers(base);
+    if (person) {
+      selected = users.find(u => u.id === person.id && u.name === person.name && u.dog === person.dog);
+    } else if (name && dog) {
+      const same = v => v.trim().toLowerCase();
+      selected = users.find(u => same(u.name) === same(name) && same(u.dog || "") === same(dog));
+      if (!selected) selected = await joinServer(base, name, dog);
+    }
+  } catch {
+    throw Error("Can't reach Node-RED. Check Wi-Fi and try again.");
+  }
+  if (!selected || !Number.isInteger(selected.id)) throw Error("Profile unavailable. Refresh the list.");
+  if (!chatPerson(selected.id)) addChatPerson(serverPerson(selected));
+  loadOwnerDogs(selected);
+  const ok = await connectServer(base, selected.id);
+  if (!ok || !tag.server.inboxReady || tag.server.me !== selected.id) {
+    disconnectServer();
+    throw Error("Could not open this inbox. Refresh and try again.");
+  }
+  update({ chatProfile: { id: selected.id, name: selected.name, dog: selected.dog } });
+}
 
 // REAL NFC (team NFC handoff, Dec 2026): Tap › Scan read a real NFC tag and Node-RED saved the meeting
 // (POST /gfd/interactions/scan). Only a meeting the server confirmed changes the app: puzzle piece,

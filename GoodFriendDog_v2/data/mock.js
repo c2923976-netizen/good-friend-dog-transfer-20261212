@@ -24,7 +24,7 @@ export const myDog = { // 幸运的开始事实
   breed: "Shiba Inu", // 狗的品种狗的品种
   age: "3", // 年龄(作为文本)
   ownerName: "Huanxu An", // 拥有者(本电话)
-  ownerPhone: "+39 333 000 0001", // 业主的电话(编)
+  ownerPhone: "+1 202 555 0101", // 业主的电话(编)
   ownerEmail: "huanxu.an@example.com", // 占位符
   tagId: "GFD-3F9C", // 存放在Lucky狗牌上的id
   status: "normal", // "正常","失物"
@@ -68,7 +68,7 @@ export let FRIENDS = [ // 幸运的狗相遇 (let: a REAL NFC scan can add or up
     breed: "Corgi", // 狗的品种狗的品种
     age: 4, // 年龄
     ownerName: "Ma Wenjun", // 叶八的主人
-    ownerPhone: "+39 333 000 0002", // 业主的电话(编)
+    ownerPhone: "+1 202 555 0102", // 业主的电话(编)
     ownerEmail: "ma.wenjun@example.com", // 用于步行邀请的邀请
     tagId: "GFD-7A21", // 的狗牌id
     status: "normal", // 未损失
@@ -81,31 +81,13 @@ export let FRIENDS = [ // 幸运的狗相遇 (let: a REAL NFC scan can add or up
     gallery: [{ id: 201, photo: require("../assets/dogs/mochi.jpg"), date: "28 Nov" }], // 照片: 美原的股份
   },
   {
-    id: 3, // 波波的ID
-    name: "Bobo", // 狗的名字狗的名字
-    breed: "Poodle", // 狗的品种狗的品种
-    age: 2, // 年龄
-    ownerName: "Yu Haoyang", // 波宝的主人
-    ownerPhone: "+39 333 000 0003", // 业主的电话(编)
-    ownerEmail: "yu.haoyang@example.com", // 用于步行邀请的邀请
-    tagId: "GFD-2C08", // 波波的狗牌ID
-    status: "normal", // 未损失
-    vaccineValidUntil: "Jan 2027", // 疫苗接种日期
-    friendsSince: "Nov 2026", // 第一届会议第一次会议
-    timesMet: 2, // 多少次会议
-    lastMet: "15 Nov", // 上一次会议
-    fur: "#D6785A", // 牌卡色颜色卡卡牌彩
-    photo: require("../assets/dogs/bobo.jpg"), // 波宝的照片
-    gallery: [{ id: 301, photo: require("../assets/dogs/bobo.jpg"), date: "15 Nov" }], // 照片 博博的股份
-  },
-  {
-    id: 4, // 可可的ID
+    id: 3, // 可可的ID
     name: "Coco", // 狗的名字狗的名字
     breed: "Golden Retriever", // 狗的品种狗的品种
     age: 6, // 年龄
-    ownerName: "Peng Yanqiao", // 可可的老板
-    ownerPhone: "+39 333 000 0004", // 业主的电话(编)
-    ownerEmail: "peng.yanqiao@example.com", // 用于步行邀请的邀请
+    ownerName: "Yu Haoyang", // 波宝的主人
+    ownerPhone: "+1 202 555 0103", // 业主的电话(编)
+    ownerEmail: "yu.haoyang@example.com", // 用于步行邀请的邀请
     tagId: "GFD-9B55", // 可可的狗牌id
     status: "normal", // 未损失
     vaccineValidUntil: "Sep 2027", // 疫苗接种日期
@@ -119,6 +101,24 @@ export let FRIENDS = [ // 幸运的狗相遇 (let: a REAL NFC scan can add or up
       { id: 402, photo: require("../assets/dogs/coco.jpg"), date: "2 Nov" }, // 单是可可
     ],
   },
+  {
+    id: 4, // 波波的ID
+    name: "Bobo", // 狗的名字狗的名字
+    breed: "Poodle", // 狗的品种狗的品种
+    age: 2, // 年龄
+    ownerName: "Peng Yanqiao", // 可可的老板
+    ownerPhone: "+1 202 555 0104", // 业主的电话(编)
+    ownerEmail: "peng.yanqiao@example.com", // 用于步行邀请的邀请
+    tagId: "GFD-2C08", // 波波的狗牌ID
+    status: "normal", // 未损失
+    vaccineValidUntil: "Jan 2027", // 疫苗接种日期
+    friendsSince: "Nov 2026", // 第一届会议第一次会议
+    timesMet: 2, // 多少次会议
+    lastMet: "15 Nov", // 上一次会议
+    fur: "#D6785A", // 牌卡色颜色卡卡牌彩
+    photo: require("../assets/dogs/bobo.jpg"), // 波宝的照片
+    gallery: [{ id: 301, photo: require("../assets/dogs/bobo.jpg"), date: "15 Nov" }], // 照片 博博的股份
+  },
 ];
 
 // 人人可以聊天: Lucky的主人(ID 1, 默认使用手机)加上朋友的主人。
@@ -126,11 +126,15 @@ export let FRIENDS = [ // 幸运的狗相遇 (let: a REAL NFC scan can add or up
 // 除了莫奇之外, 这里的所有人, 包括Lucky的主人(定居、服务器、我),。
 // 每个人 他们的狗的ID, 狗的名字/ 血/ 照片 和主人的名字。
 export const CHAT_PEOPLE = [
-  { id: myDog.id, name: myDog.name, breed: myDog.breed, ownerName: myDog.ownerName, photo: myDog.photo }, // Lucky的主人(只有聊天需要)
+  myDog, // Lucky的主人(只有聊天需要)
   ...FRIENDS, // 然后,所有的朋友们的主人,
 ];
 // 将所有者手在Messesses, "+" (团队请求,2026年12月)中添加到的“+” (团队请求,2026年12月)
 // CHAT_PEOPLE, 如此, 如此, chatPerson 也能找到他们 tagSimulator's addContact(电话电话: addChatPerson().
+export function selectOwnerFriends(ownerId) {
+  FRIENDS = CHAT_PEOPLE.filter(dog => dog.id !== ownerId);
+}
+
 let addedPeople = []; // 直到有人添加联系人时为空(_T)
 // : 个人对象 {id, 名称 (狗), 品种, 品种, {id, name (狗) name (dog), 品种, ownerName, ownerPhone照片,加上:真实}。,没什么。
 export function addChatPerson(person) { // 记住新联系人新联系人
@@ -161,7 +165,7 @@ export function cacheNfcDog(profile) {
 // 插入: 虚拟狗牌和对象对象。 出去: 图片或无效。
 export function ownerPhotoOf(tag, person) { // 老板的聊天照片
   if (!person) return null; // 没有主人资料时不显示照片
-  if (person.id === myDog.id) return tag.profile.ownerPhoto; // 照片来自Setets
+  if (person.id === (tag.chatProfile?.id || myDog.id)) return tag.profile.ownerPhoto; // 照片来自Setets
   return person.ownerPhoto || null; // 朋友:他们的照片或首字母缩写
 }
 
